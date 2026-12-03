@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import IslandCore
 
 enum ScreenLocator {
     struct Geometry {
@@ -19,8 +20,8 @@ enum ScreenLocator {
     static func geometry(of screen: NSScreen) -> Geometry {
         let menu = max(0, Double(screen.frame.maxY - screen.visibleFrame.maxY))
         let notch = screen.safeAreaInsets.top > 0
-            || screen.auxiliaryTopLeftArea.width > 0
-            || screen.auxiliaryTopRightArea.width > 0
+            || (screen.auxiliaryTopLeftArea?.width ?? 0) > 0
+            || (screen.auxiliaryTopRightArea?.width ?? 0) > 0
         return Geometry(
             x: Double(screen.frame.origin.x),
             y: Double(screen.frame.origin.y),

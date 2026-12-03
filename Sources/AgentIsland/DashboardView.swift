@@ -1,4 +1,5 @@
 import SwiftUI
+import IslandCore
 
 struct WorkingPage: View {
     @ObservedObject var model: IslandModel

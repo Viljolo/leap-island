@@ -227,7 +227,7 @@ final class IslandModel: ObservableObject {
         do {
             let outcome = try ApprovalHandler.decide(id: id, decision: decision, in: snapshot, at: Date())
             approvalOverrides[id] = decision
-            replace(outcome.snapshot, announce: false)
+            replace(outcome.snapshot, shouldAnnounce: false)
             try? DecisionLog.append(outcome.logLine)
             persist(outcome.snapshot)
             if let action = outcome.record.actionUrl {
@@ -241,7 +241,7 @@ final class IslandModel: ObservableObject {
 
     func markRead(id: String) {
         guard let next = SnapshotEditor.markRead(id: id, in: snapshot, at: Date()) else { return }
-        replace(next, announce: false)
+        replace(next, shouldAnnounce: false)
         persist(next)
     }
 
@@ -313,13 +313,13 @@ final class IslandModel: ObservableObject {
         let base = DemoData.make(now: Date())
         sourceLabel = "Demo"
         lastError = nil
-        replace(base, announce: false)
+        replace(base, shouldAnnounce: false)
         guard replayToast else { return }
         demoTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_500_000_000)
             guard !Task.isCancelled, self.settings.demoMode else { return }
             let next = DemoData.completing(self.snapshot, now: Date())
-            self.replace(next, announce: true)
+            self.replace(next, shouldAnnounce: true)
         }
     }
 
@@ -340,17 +340,17 @@ final class IslandModel: ObservableObject {
             lastUpdated = Date()
             lastError = nil
             fileNote = nil
-            replace(merged, announce: true)
+            replace(merged, shouldAnnounce: true)
         } catch {
             lastError = "Syötteen luku epäonnistui (\(source.label)). \(error)"
         }
     }
 
-    private func replace(_ next: IslandSnapshot, announce: Bool) {
-        let diff = announce && baselineReady ? DiffDetector.diff(from: snapshot, to: next) : .empty
+    private func replace(_ next: IslandSnapshot, shouldAnnounce: Bool) {
+        let diff = shouldAnnounce && baselineReady ? DiffDetector.diff(from: snapshot, to: next) : .empty
         snapshot = next
         baselineReady = true
-        if announce { announce(diff) }
+        if shouldAnnounce { announce(diff) }
     }
 
     private func announce(_ diff: IslandDiff) {
