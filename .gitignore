@@ -1,9 +1,14 @@
 .DS_Store
 .build/
+.swiftpm/
 *.xcodeproj/xcuserdata/
 xcuserdata/
 DerivedData/
+.derivedData/
 LeapIsland.app/
 *.zip
 .env
 .env.*
+packaging/AppIcon.iconset/
+__pycache__/
+*.pyc

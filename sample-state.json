@@ -1,0 +1,61 @@
+{
+  "updatedAt": "2026-12-03T08:00:00Z",
+  "tasks": [
+    {
+      "id": "katsaus",
+      "title": "Eduskunnan viikkokatsauksen luonnos",
+      "agent": "Grok",
+      "status": "running",
+      "progress": 0.625,
+      "startedAt": "2026-12-03T07:42:00Z",
+      "url": "https://example.com/leap/katsaus"
+    },
+    {
+      "id": "syote",
+      "title": "Paikallisen syötteen tarkistus",
+      "agent": "n8n",
+      "status": "running",
+      "progress": 0.25,
+      "startedAt": "2026-12-03T07:56:00Z"
+    },
+    {
+      "id": "uutiset",
+      "title": "Aamun uutiskooste",
+      "agent": "Minuutti",
+      "status": "completed",
+      "startedAt": "2026-12-03T06:30:00Z",
+      "finishedAt": "2026-12-03T07:05:00Z",
+      "summary": "Kuusi juttua koottu. Ei kiireellisiä nostoja.",
+      "read": false
+    },
+    {
+      "id": "vienti",
+      "title": "Vanhan vientityön uusinta",
+      "agent": "n8n",
+      "status": "failed",
+      "startedAt": "2026-12-03T05:10:00Z",
+      "finishedAt": "2026-12-03T05:18:00Z",
+      "summary": "Yhteys aikakatkaistiin. Yritä uudelleen.",
+      "read": false
+    }
+  ],
+  "approvals": [
+    {
+      "id": "julkaisu",
+      "title": "Julkaise ketju äänestystuloksista",
+      "agent": "Minuutti",
+      "detail": "Luonnos on valmis ja odottaa hyväksyntää.",
+      "requestedAt": "2026-12-03T07:50:00Z",
+      "status": "pending",
+      "openUrl": "https://example.com/leap/julkaisu",
+      "actionUrl": "https://example.com/leap/julkaisu/decision"
+    }
+  ],
+  "notices": [
+    {
+      "id": "huomio-1",
+      "text": "Uusi muistio odottaa lukemista.",
+      "level": "info"
+    }
+  ]
+}

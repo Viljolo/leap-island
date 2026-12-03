@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "state.schema.json",
+  "title": "Leap Island state",
+  "description": "Snapshot consumed by Leap Island. Canonical keys are camelCase. The app also accepts snake_case aliases such as started_at, action_url and updated_at. Unknown fields are ignored and dropped if the app rewrites the file after a decision.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["tasks", "approvals"],
+  "properties": {
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp, for example 2026-12-03T08:00:00Z."
+    },
+    "tasks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/task" }
+    },
+    "approvals": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/approval" }
+    },
+    "notices": {
+      "type": "array",
+      "description": "Ephemeral toasts. notifications is accepted as an alias.",
+      "items": { "$ref": "#/$defs/notice" }
+    }
+  },
+  "$defs": {
+    "task": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "title", "agent", "status"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "agent": { "type": "string", "minLength": 1 },
+        "status": {
+          "type": "string",
+          "description": "Canonical: running, completed, failed. Aliases: in_progress, active, done, success, error."
+        },
+        "progress": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional fraction from 0 to 1. Values outside the range are clamped."
+        },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "finishedAt": { "type": "string", "format": "date-time" },
+        "summary": { "type": "string" },
+        "url": { "type": "string", "description": "http or https link opened by Avaa." },
+        "read": { "type": "boolean", "default": false }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "title", "agent", "status"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "agent": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "status": {
+          "type": "string",
+          "description": "Canonical: pending, approved, rejected. Aliases: waiting, accepted, denied."
+        },
+        "actionUrl": {
+          "type": "string",
+          "description": "Optional http(s) URL. Hyväksy and Hylkää POST a JSON body here."
+        },
+        "openUrl": { "type": "string", "description": "Optional http(s) URL opened by Avaa." }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "level": {
+          "type": "string",
+          "enum": ["info", "success", "warning"],
+          "default": "info"
+        }
+      }
+    }
+  }
+}
