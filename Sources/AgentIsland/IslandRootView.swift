@@ -26,9 +26,9 @@ struct IslandRootView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(background)
-        .clipShape(RoundedRectangle(cornerRadius: model.expanded ? 22 : 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: model.expanded ? 22 : 20, style: .continuous)
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .stroke(Theme.stroke, lineWidth: 1)
         )
         .brightness(model.hovering && !model.expanded ? 0.05 : 0)
@@ -43,72 +43,99 @@ struct IslandRootView: View {
             : .spring(response: 0.38, dampingFraction: 0.82)
     }
 
+    private var corner: CGFloat {
+        if model.windowMode { return Theme.islandCornerExpanded }
+        return model.expanded ? Theme.islandCornerExpanded : Theme.islandCornerCompact
+    }
+
     private var background: some View {
         ZStack {
-            if model.expanded {
-                VisualEffectBackground()
-                Color.black.opacity(0.42)
-            } else {
-                Color(red: 0.06, green: 0.06, blue: 0.07).opacity(0.94)
-            }
+            Theme.ink
             if let toast = model.toast, !model.expanded {
-                toastColor(toast.kind).opacity(0.18)
+                toastColor(toast.kind).opacity(0.16)
             }
         }
     }
 
     private var header: some View {
-        Button(action: model.toggleExpanded) {
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    PulseDot(active: model.counts.active > 0)
-                        .id(model.counts.active > 0)
-                    Text("\(model.counts.active)")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                }
+        HStack(spacing: 8) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Theme.tertiary)
+                .frame(width: 16)
+                .help("Raahaa saarta tästä")
                 .accessibilityHidden(true)
 
-                Text(middleText)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: model.toggleExpanded) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        PulseDot(active: model.counts.active > 0 || (model.briefing?.running.isEmpty == false))
+                            .id((model.counts.active > 0) || (model.briefing?.waitingOnYou.isEmpty == false))
+                        Text("\(model.briefing?.waitingOnYou.count ?? model.counts.active)")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    .accessibilityHidden(true)
 
-                if model.toast == nil, model.counts.unreadCompleted > 0 {
-                    badge(system: "checkmark", value: model.counts.unreadCompleted, tint: Theme.secondary)
+                    Text(middleText)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if model.toast == nil, model.counts.unreadCompleted > 0 {
+                        badge(system: "checkmark", value: model.counts.unreadCompleted, tint: Theme.secondary)
+                    }
+                    if model.lastError != nil, !model.settings.demoMode, model.toast == nil {
+                        Circle()
+                            .fill(Theme.red)
+                            .frame(width: 7, height: 7)
+                            .accessibilityHidden(true)
+                    }
+                    if model.counts.awaitingApproval > 0 {
+                        badge(system: nil, value: model.counts.awaitingApproval, tint: Theme.amber)
+                    }
+                    if model.expanded || model.windowMode {
+                        Text(model.modeLabel)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.1)))
+                    }
+                    Image(systemName: model.expanded || model.windowMode ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Theme.tertiary)
                 }
-                if model.lastError != nil, !model.settings.demoMode, model.toast == nil {
-                    Circle()
-                        .fill(Theme.red)
-                        .frame(width: 7, height: 7)
-                        .accessibilityHidden(true)
-                }
-                if model.counts.awaitingApproval > 0 {
-                    badge(system: nil, value: model.counts.awaitingApproval, tint: Theme.amber)
-                }
-                if model.expanded {
-                    Text(model.modeLabel)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Theme.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.white.opacity(0.1)))
-                }
-                Image(systemName: model.expanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Theme.tertiary)
+                .foregroundStyle(Color.white)
+                .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.white)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+
+            if model.expanded || model.windowMode {
+                Button {
+                    model.toggleWindowMode()
+                } label: {
+                    Image(systemName: model.windowMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Theme.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(model.windowMode ? "Palaa saareen" : "Avaa isona ikkunana")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Leap Island. \(model.counts.active) työn alla. \(model.counts.awaitingApproval) odottaa hyväksyntää.")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Leap Island. \(middleText)")
         .accessibilityHint(model.expanded ? "Sulje paneeli" : "Avaa paneeli")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.toggleExpanded() }
     }
 
     private var middleText: String {
         if let toast = model.toast { return toast.text }
+        if let briefing = model.briefing { return briefing.headline }
         if let current = model.currentTask { return current.title }
         return "Ei käynnissä"
     }
@@ -167,6 +194,8 @@ struct IslandRootView: View {
     private var tabContent: some View {
         Group {
             switch model.selectedTab {
+            case .briefing:
+                BriefingPage(model: model)
             case .working:
                 WorkingPage(model: model)
             case .approval:
@@ -181,6 +210,7 @@ struct IslandRootView: View {
 
     private func count(for tab: IslandTab) -> Int? {
         switch tab {
+        case .briefing: return model.briefing?.waitingOnYou.count
         case .working: return model.counts.active
         case .approval: return model.counts.awaitingApproval
         case .done: return model.counts.unreadCompleted

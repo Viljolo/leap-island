@@ -31,11 +31,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         menu.removeAllItems()
         add(menu, model.expanded ? "Sulje paneeli" : "Avaa saari", #selector(openOrClose))
+        add(menu, model.windowMode ? "Palaa saareen" : "Avaa isona ikkunana", #selector(toggleWindow))
         add(menu, model.settings.islandVisible ? "Piilota saari" : "Näytä saari", #selector(toggleVisible))
         menu.addItem(.separator())
+        add(menu, "Briiffi", #selector(openBriefing))
         add(menu, "Yhteenveto ja asetukset", #selector(openSummary))
         add(menu, "Päivitä nyt", #selector(refresh))
         add(menu, "Näytä tilatiedosto", #selector(reveal))
+        add(menu, "Palauta saaren sijainti", #selector(resetPosition))
         let demo = add(menu, "Demotila", #selector(toggleDemo))
         demo.state = model.settings.demoMode ? .on : .off
         menu.addItem(.separator())
@@ -72,6 +75,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSummary() {
         model.open(tab: .summary)
+    }
+
+    @objc private func openBriefing() {
+        model.open(tab: .briefing)
+    }
+
+    @objc private func toggleWindow() {
+        model.toggleWindowMode()
+    }
+
+    @objc private func resetPosition() {
+        model.resetPosition()
     }
 
     @objc private func refresh() {

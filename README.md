@@ -20,6 +20,8 @@ Sovelluksen tekninen nimi on AgentIsland. Käyttäjälle se on Leap Island.
 - Collapsed and expanded states with smooth animations
 - Dashboard for task and agent status, updated through a simple push interface
 - Unit-tested core logic (`swift test`)
+- Daily briefing (päiväbriiffi) in the island, from `~/.agent-island/briefing.json` or an HTTP JSON feed
+- Draggable island that remembers its position, a near-black rounded panel, and an optional large resizable window
 
 ## Install
 
@@ -70,10 +72,31 @@ swift test
 ## Miten saari käyttäytyy
 
 - Kapseli on aina päällimmäisenä, kaikissa työpöydissä ja koko näytön tilassa.
-- Lovellisella näytöllä kapselin yläreuna painuu valikkopalkkiin, jotta se näyttää lovelta. Muilla näytöillä se kelluu juuri valikkopalkin alla, keskellä.
-- Hiiri suurentaa kapselia hieman. Klikkaus avaa paneelin jousianimaatiolla. Escape tai klikkaus paneelin ulkopuolella sulkee sen.
-- Vihreä piste ja luku ovat käynnissä olevat työt. Keltainen piste ja luku ovat odottavat hyväksynnät. Valmistuminen näkyy lyhyenä viestinä kapselissa.
-- Valikkorivin kapselikuvakkeesta saa saaren auki, piiloon, asetuksiin tai lopetettua sovelluksen. Odottavien hyväksyntöjen määrä näkyy kuvakkeen vieressä.
+- Lovellisella näytöllä kapseli alkaa keskellä loven kohdalla. Sitä voi raahata vapaasti; sijainti muistetaan. Palauta oletuspaikka valikosta tai yhteenvedosta.
+- Hiiri suurentaa kapselia hieman, kun se ei ole kiinnitettynä raahauksella. Klikkaus avaa paneelin. Escape tai klikkaus paneelin ulkopuolella sulkee sen.
+- Vasemman reunan kahvasta voi raahata. Nurkat ovat pyöreät ja tausta lähes musta.
+- Valikosta tai paneelin painikkeesta saaren voi avata isoksi, muokattavan kokoiseksi ikkunaksi.
+- Päiväbriiffi näkyy tiiviinä rivinä kapselissa ja laajempana Briiffi-välilehdellä.
+- Vihreä piste ja luku ovat käynnissä olevat työt tai briiffin odottavat asiat. Keltainen piste on odottava hyväksyntä. Valmistuminen näkyy lyhyenä viestinä kapselissa.
+- Valikkorivin kapselikuvakkeesta saa saaren auki, piiloon, isoon ikkunaan, asetuksiin tai lopetettua sovelluksen.
+
+## Päiväbriiffi
+
+Leap Island lukee päiväbriiffin tiedostosta `~/.agent-island/briefing.json`. Muoto on sama JSON kuin dashboardin `projektit.json` (kentät `generated_at`, `projects`, `bots`). Tiedostoa seurataan, ja se luetaan uudelleen 15 sekunnin välein, jotta aamun päivitys näkyy ilman sovelluksen uudelleenkäynnistystä.
+
+Kirjoita briiffi atomisesti:
+
+```bash
+./scripts/push-briefing.sh /polku/projektit.json
+```
+
+Vaihtoehtoisesti voit asettaa HTTP-osoitteen yhteenvedosta. Osoite voi palauttaa joko tämän briiffi-JSONin tai Leap Islandin `state.json`-muodon. Konekohtaisen osoitteen voi jättää myös tiedostoon `~/.agent-island/config.json`:
+
+```json
+{ "feedURL": "https://example.com/api/data" }
+```
+
+`config.json` luetaan vain tällä koneella, eikä sitä kuulu viedä julkiseen repositorioon.
 
 ## Demo ja live
 
@@ -83,8 +106,8 @@ Demo on muistissa. Hyväksy, Hylkää ja Kuittaa luetuksi päivittävät näkym�
 
 Live lukee kahta lähdettä. Viimeksi saapunut kelvollinen JSON voittaa.
 
-1. Paikallinen tiedosto `~/.agent-island/state.json`, jota seurataan heti kun se muuttuu.
-2. HTTP JSON -osoite, jota kysytään oletuksena 10 sekunnin välein. Bearer-tunnus on valinnainen.
+1. Paikallinen päiväbriiffi `~/.agent-island/briefing.json` ja tilatiedosto `~/.agent-island/state.json`. Tiedostoja seurataan ja ne luetaan myös 15 sekunnin välein, jotta päivitys ei jää väliin.
+2. HTTP JSON -osoite, jota kysytään oletuksena 15 sekunnin välein. Bearer-tunnus on valinnainen. Vastaus voi olla briiffi tai saaren tilajson.
 
 Tyhjä osoite tarkoittaa, että HTTP on pois päältä. Tiedostoseurannan voi sammuttaa yhteenvedosta. Virheellinen syöte ei tyhjennä jo näkyviä tehtäviä.
 

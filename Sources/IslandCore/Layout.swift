@@ -43,23 +43,53 @@ public enum IslandLayout {
         menuBarHeight: Double,
         hasNotch: Bool,
         expanded: Bool,
-        hovering: Bool
+        hovering: Bool,
+        pinnedCenterX: Double? = nil,
+        pinnedTopY: Double? = nil,
+        preferredWidth: Double? = nil,
+        preferredHeight: Double? = nil
     ) -> IslandRect {
         let grow = hovering && !expanded
-        let contentWidth = expanded
+        let contentWidth = preferredWidth ?? (expanded
             ? IslandChrome.expandedWidth
-            : (grow ? IslandChrome.hoverWidth : IslandChrome.compactWidth)
-        let contentHeight = expanded
+            : (grow ? IslandChrome.hoverWidth : IslandChrome.compactWidth))
+        let contentHeight = preferredHeight ?? (expanded
             ? IslandChrome.expandedHeight
-            : (grow ? IslandChrome.hoverHeight : IslandChrome.compactHeight)
+            : (grow ? IslandChrome.hoverHeight : IslandChrome.compactHeight))
         let bar = max(0, menuBarHeight)
         let top = screenY + screenHeight
         let inset = hasNotch ? max(0, bar - IslandChrome.notchOverlap) : bar + IslandChrome.menuGap
         let available = max(1, top - inset - screenY - IslandChrome.edgeMargin)
         let height = min(contentHeight, available)
-        let width = min(contentWidth, max(1, screenWidth - 16))
-        let x = screenX + (screenWidth - width) / 2
-        let y = top - inset - height
+        let width = min(contentWidth, max(1, screenWidth - (IslandChrome.edgeMargin * 2)))
+        let minX = screenX + IslandChrome.edgeMargin
+        let maxX = screenX + screenWidth - width - IslandChrome.edgeMargin
+        let x: Double
+        if let center = pinnedCenterX {
+            x = min(max(center - width / 2, minX), max(minX, maxX))
+        } else {
+            x = screenX + (screenWidth - width) / 2
+        }
+        let defaultTop = top - inset
+        let topEdge = pinnedTopY ?? defaultTop
+        let minY = screenY + IslandChrome.edgeMargin
+        let maxY = defaultTop - height
+        let y = min(max(topEdge - height, minY), max(minY, maxY))
         return IslandRect(x: x, y: y, width: width, height: height)
+    }
+
+    public static func clampPinnedCenterX(_ value: Double, screenX: Double, screenWidth: Double, width: Double) -> Double {
+        let minX = screenX + IslandChrome.edgeMargin + width / 2
+        let maxX = screenX + screenWidth - IslandChrome.edgeMargin - width / 2
+        return min(max(value, minX), max(minX, maxX))
+    }
+
+    public static func clampPinnedTopY(_ value: Double, screenY: Double, screenHeight: Double, menuBarHeight: Double, hasNotch: Bool, height: Double) -> Double {
+        let bar = max(0, menuBarHeight)
+        let top = screenY + screenHeight
+        let inset = hasNotch ? max(0, bar - IslandChrome.notchOverlap) : bar + IslandChrome.menuGap
+        let defaultTop = top - inset
+        let minTop = screenY + IslandChrome.edgeMargin + height
+        return min(max(value, minTop), defaultTop)
     }
 }

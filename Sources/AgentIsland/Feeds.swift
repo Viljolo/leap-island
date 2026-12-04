@@ -15,6 +15,15 @@ enum IslandPaths {
         directory.appendingPathComponent("decisions.log")
     }
 
+    static var briefingFile: URL {
+        directory.appendingPathComponent("briefing.json")
+    }
+
+    /// Optional local overrides (for example a machine-specific feed URL). Not committed.
+    static var configFile: URL {
+        directory.appendingPathComponent("config.json")
+    }
+
     static func ensure() throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
@@ -41,6 +50,7 @@ enum DecisionLog {
 /// In-place writes wake the file source. Both paths reread the file.
 final class FileWatchFeed {
     var onData: ((Data) -> Void)?
+    var onBriefing: ((Data) -> Void)?
     var onNote: ((String) -> Void)?
     var onFailure: ((String) -> Void)?
 
@@ -153,17 +163,25 @@ final class FileWatchFeed {
     }
 
     private func readNow() {
-        let url = IslandPaths.stateFile
+        readFile(IslandPaths.briefingFile, callback: onBriefing, missing: nil, failure: "Briiffitiedostoa ei voitu lukea.")
+        let state = IslandPaths.stateFile
+        if FileManager.default.fileExists(atPath: state.path) {
+            readFile(state, callback: onData, missing: nil, failure: "Tilatiedostoa ei voitu lukea.")
+        } else if onBriefing == nil || !FileManager.default.fileExists(atPath: IslandPaths.briefingFile.path) {
+            emitNote("Odotetaan tiedostoa ~/.agent-island/briefing.json tai state.json")
+        }
+    }
+
+    private func readFile(_ url: URL, callback: ((Data) -> Void)?, missing: String?, failure: String) {
         guard FileManager.default.fileExists(atPath: url.path) else {
-            emitNote("Odotetaan tiedostoa ~/.agent-island/state.json")
+            if let missing { emitNote(missing) }
             return
         }
         do {
             let data = try Data(contentsOf: url)
-            let callback = onData
             DispatchQueue.main.async { callback?(data) }
         } catch {
-            emitFailure("Tilatiedostoa ei voitu lukea.")
+            emitFailure(failure)
         }
     }
 

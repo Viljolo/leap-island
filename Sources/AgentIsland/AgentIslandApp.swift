@@ -16,6 +16,7 @@ struct AgentIslandApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windows: IslandWindowController?
     private var status: StatusItemController?
+    private var activity: NSObjectProtocol?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -26,6 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = IslandModel.shared
         windows = IslandWindowController(model: model)
         status = StatusItemController(model: model)
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .automaticTerminationDisabled],
+            reason: "Leap Island päivittää briiffin ja syötteen"
+        )
         model.start()
         windows?.sync(animated: false)
     }

@@ -8,8 +8,12 @@ enum Theme {
     static let red = Color(red: 1.0, green: 0.45, blue: 0.42)
     static let secondary = Color.white.opacity(0.64)
     static let tertiary = Color.white.opacity(0.42)
-    static let stroke = Color.white.opacity(0.16)
+    static let stroke = Color.white.opacity(0.12)
     static let card = Color.white.opacity(0.06)
+    static let ink = Color(red: 0.02, green: 0.02, blue: 0.02)
+    static let islandCornerCompact: CGFloat = 26
+    static let islandCornerExpanded: CGFloat = 32
+    static let cardCorner: CGFloat = 16
 }
 
 struct VisualEffectBackground: NSViewRepresentable {
@@ -72,7 +76,7 @@ struct MetricTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
                 .fill(Theme.card)
         )
     }
@@ -105,7 +109,7 @@ struct IslandCard<Content: View>: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
                     .fill(Theme.card)
             )
     }

@@ -4,6 +4,7 @@ import Foundation
 import IslandCore
 
 enum IslandTab: String, CaseIterable, Identifiable {
+    case briefing
     case working
     case approval
     case done
@@ -13,6 +14,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .briefing: return "Briiffi"
         case .working: return "Työn alla"
         case .approval: return "Hyväksyntä"
         case .done: return "Valmiit"
@@ -54,13 +56,18 @@ final class IslandModel: ObservableObject {
     @Published var snapshot: IslandSnapshot = .empty
     @Published var expanded = false
     @Published var hovering = false
-    @Published var selectedTab: IslandTab = .working
+    @Published var selectedTab: IslandTab = .briefing
     @Published var toast: IslandToast?
     @Published var lastError: String?
     @Published var fileNote: String?
     @Published var loginMessage: String?
     @Published var sourceLabel: String?
     @Published var lastUpdated: Date?
+    @Published var briefing: DailyBriefing?
+    @Published var briefingLabel: String?
+    @Published var now = Date()
+    @Published var windowMode = false
+    @Published var isDragging = false
 
     private let fileFeed = FileWatchFeed()
     private let http = HTTPPoller()
@@ -71,6 +78,9 @@ final class IslandModel: ObservableObject {
     private var demoTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
     private var restartTask: Task<Void, Never>?
+    private var heartbeat: Timer?
+    private var lastBriefingData: Data?
+    private var lastStateData: Data?
 
     var counts: IslandCounts {
         IslandSummary.counts(in: snapshot, now: Date(), calendar: .current)
@@ -101,13 +111,17 @@ final class IslandModel: ObservableObject {
     var statusLine: String {
         if let lastError { return lastError }
         if settings.demoMode { return "Demotila näyttää esimerkkitehtävät tällä koneella." }
+        if let briefing, !briefing.generatedAtLabel.isEmpty {
+            let source = briefingLabel.map { ", \($0)" } ?? ""
+            return "Briiffi \(briefing.generatedAtLabel)\(source)"
+        }
         if let lastUpdated {
             let clock = Self.clock.string(from: lastUpdated)
             if let sourceLabel { return "Päivitetty \(clock), \(sourceLabel)" }
             return "Päivitetty \(clock)"
         }
         if let fileNote { return fileNote }
-        return "Live-syöte ei ole vielä vastannut."
+        return "Live-syöte ei ole vielä vastannut. Briiffi luetaan tiedostosta ~/.agent-island/briefing.json."
     }
 
     func start() {
@@ -118,13 +132,16 @@ final class IslandModel: ObservableObject {
             settings.launchAtLogin = LoginItemController.isEnabled
             SettingsStore.save(settings)
         }
+        applyLocalConfig()
         wireFeeds()
+        startHeartbeat()
         if settings.demoMode {
             loadDemo(replayToast: true)
         } else {
             baselineReady = false
             applyFileWatch()
             restartHTTP()
+            fileFeed.reload()
         }
     }
 
@@ -161,6 +178,49 @@ final class IslandModel: ObservableObject {
         }
     }
 
+    func setWindowMode(_ enabled: Bool) {
+        guard windowMode != enabled else { return }
+        windowMode = enabled
+        if enabled {
+            expanded = true
+            hovering = false
+        }
+    }
+
+    func toggleWindowMode() {
+        setWindowMode(!windowMode)
+    }
+
+    func pin(centerX: Double, topY: Double, persist: Bool = true) {
+        settings.pinEnabled = true
+        settings.pinnedCenterX = centerX
+        settings.pinnedTopY = topY
+        if persist { SettingsStore.save(settings) }
+    }
+
+    func resetPosition() {
+        settings.pinEnabled = false
+        settings.pinnedCenterX = nil
+        settings.pinnedTopY = nil
+        isDragging = false
+        SettingsStore.save(settings)
+    }
+
+    func rememberWindowFrame(_ frame: NSRect) {
+        settings.windowX = Double(frame.origin.x)
+        settings.windowY = Double(frame.origin.y)
+        settings.windowWidth = Double(frame.size.width)
+        settings.windowHeight = Double(frame.size.height)
+        SettingsStore.save(settings)
+    }
+
+    var savedWindowFrame: NSRect? {
+        guard let x = settings.windowX, let y = settings.windowY,
+              let w = settings.windowWidth, let h = settings.windowHeight,
+              w >= 400, h >= 360 else { return nil }
+        return NSRect(x: x, y: y, width: w, height: h)
+    }
+
     func setDemoMode(_ enabled: Bool) {
         guard settings.demoMode != enabled else { return }
         settings.demoMode = enabled
@@ -178,6 +238,7 @@ final class IslandModel: ObservableObject {
             lastError = nil
             applyFileWatch()
             restartHTTP()
+            fileFeed.reload()
         }
     }
 
@@ -221,6 +282,7 @@ final class IslandModel: ObservableObject {
         fileNote = "Päivitetään..."
         fileFeed.reload()
         pollImmediately()
+        now = Date()
     }
 
     func decide(id: String, decision: ApprovalStatus) {
@@ -282,6 +344,11 @@ final class IslandModel: ObservableObject {
                 self?.ingest(data, source: .file)
             }
         }
+        fileFeed.onBriefing = { [weak self] data in
+            Task { @MainActor [weak self] in
+                self?.ingest(data, source: .file)
+            }
+        }
         fileFeed.onNote = { [weak self] note in
             Task { @MainActor [weak self] in
                 guard let self, !self.settings.demoMode else { return }
@@ -325,8 +392,20 @@ final class IslandModel: ObservableObject {
 
     private func ingest(_ data: Data, source: FeedSource) {
         guard !settings.demoMode else { return }
+        if BriefingJSON.looksLikeBriefing(data) {
+            ingestBriefing(data, source: source)
+            return
+        }
+        if data == lastStateData, baselineReady {
+            lastUpdated = Date()
+            sourceLabel = source.label
+            lastError = nil
+            fileNote = nil
+            return
+        }
         do {
             let decoded = try IslandJSON.decode(data)
+            lastStateData = data
             let merged = applyingOverrides(decoded)
             if merged == snapshot, baselineReady {
                 lastUpdated = Date()
@@ -344,6 +423,61 @@ final class IslandModel: ObservableObject {
         } catch {
             lastError = "Syötteen luku epäonnistui (\(source.label)). \(error)"
         }
+    }
+
+    private func ingestBriefing(_ data: Data, source: FeedSource) {
+        if data == lastBriefingData, briefing != nil {
+            lastUpdated = Date()
+            briefingLabel = source.label
+            lastError = nil
+            fileNote = nil
+            return
+        }
+        do {
+            let decoded = try BriefingJSON.decode(data)
+            let first = briefing == nil
+            lastBriefingData = data
+            briefing = decoded
+            briefingLabel = source.label
+            lastUpdated = Date()
+            lastError = nil
+            fileNote = nil
+            sourceLabel = source.label
+            if first {
+                selectedTab = .briefing
+                showToast(decoded.headline, kind: .info)
+            }
+        } catch {
+            lastError = "Briiffin luku epäonnistui (\(source.label))."
+        }
+    }
+
+    private func applyLocalConfig() {
+        guard let data = try? Data(contentsOf: IslandPaths.configFile) else { return }
+        struct LocalConfig: Decodable {
+            var feedURL: String?
+        }
+        guard let config = try? JSONDecoder().decode(LocalConfig.self, from: data) else { return }
+        if settings.feedURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           let url = config.feedURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !url.isEmpty {
+            settings.feedURL = url
+            SettingsStore.save(settings)
+        }
+    }
+
+    private func startHeartbeat() {
+        heartbeat?.invalidate()
+        let timer = Timer(timeInterval: 15, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.now = Date()
+                guard let self, !self.settings.demoMode else { return }
+                self.fileFeed.reload()
+                self.pollImmediately()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        heartbeat = timer
     }
 
     private func replace(_ next: IslandSnapshot, shouldAnnounce: Bool) {

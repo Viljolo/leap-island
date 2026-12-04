@@ -1,6 +1,140 @@
 import SwiftUI
 import IslandCore
 
+
+struct BriefingPage: View {
+    @ObservedObject var model: IslandModel
+
+    var body: some View {
+        if let briefing = model.briefing {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Päiväbriiffi")
+                        .font(.headline)
+                    Text(briefing.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if !briefing.waitingOnYou.isEmpty {
+                    section(title: "Odottavat sinua", projects: briefing.waitingOnYou, tint: Theme.amber)
+                }
+                if !briefing.running.isEmpty {
+                    section(title: "Käynnissä", projects: briefing.running, tint: Theme.green)
+                }
+                let rest = briefing.projects.filter {
+                    $0.status != BriefingStatus.waitingOnYou && $0.status != BriefingStatus.running
+                }
+                if !rest.isEmpty {
+                    section(title: "Muut projektit", projects: rest, tint: Theme.secondary)
+                }
+
+                if !briefing.bots.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Botit")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.secondary)
+                        ForEach(briefing.bots) { bot in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(bot.name)
+                                    .font(.subheadline.weight(.semibold))
+                                if !bot.currently.isEmpty {
+                                    Text(bot.currently)
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                if !bot.lastActivityLabel.isEmpty {
+                                    Text(bot.lastActivityLabel)
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.tertiary)
+                                }
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
+                                    .fill(Theme.card)
+                            )
+                        }
+                    }
+                }
+
+                if !briefing.limitations.isEmpty {
+                    Text(briefing.limitations.joined(separator: " "))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            EmptyState(
+                title: "Briiffiä ei ole vielä ladattu.",
+                message: "Aamurutiini kirjoittaa päiväbriiffin tiedostoon ~/.agent-island/briefing.json, tai voit asettaa HTTP-syötteen yhteenvedosta."
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func section(title: String, projects: [BriefingProject], tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.secondary)
+                Spacer()
+                Text("\(projects.count)")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(tint)
+            }
+            ForEach(projects) { project in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(project.name)
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text(project.statusLabel)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(tint)
+                    }
+                    if !project.nextStep.isEmpty {
+                        Text(project.nextStep)
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 8) {
+                        if !project.ownerBot.isEmpty {
+                            Text(project.ownerBot)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.tertiary)
+                        }
+                        if !project.updatedAtLabel.isEmpty {
+                            Text(project.updatedAtLabel)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.tertiary)
+                        }
+                    }
+                    ForEach(project.links) { link in
+                        Button(link.title) { model.open(urlString: link.href) }
+                            .buttonStyle(.plain)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.green)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
+                        .fill(Theme.card)
+                )
+            }
+        }
+    }
+}
+
+
 struct WorkingPage: View {
     @ObservedObject var model: IslandModel
 
@@ -303,10 +437,18 @@ struct SummaryPage: View {
                 get: { model.settings.watchFile },
                 set: { model.setWatchFile($0) }
             ))
-            Text("~/.agent-island/state.json")
+            Text("~/.agent-island/briefing.json ja state.json")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(Theme.secondary)
                 .textSelection(.enabled)
+            Text("Päiväbriiffi luetaan automaattisesti briefing.json-tiedostosta. HTTP-osoitteeksi voi asettaa saman JSON-syötteen.")
+                .font(.caption)
+                .foregroundStyle(Theme.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Palauta saaren sijainti") { model.resetPosition() }
+                .buttonStyle(.bordered)
+            Button(model.windowMode ? "Palaa saareen" : "Avaa isona ikkunana") { model.toggleWindowMode() }
+                .buttonStyle(.bordered)
 
             Toggle("Avaa kirjautuessa", isOn: Binding(
                 get: { model.settings.launchAtLogin },
@@ -365,6 +507,6 @@ struct SettingsRoot: View {
         }
         .frame(width: 520, height: 680)
         .preferredColorScheme(.dark)
-        .background(Color(red: 0.08, green: 0.08, blue: 0.09))
+        .background(Theme.ink)
     }
 }
